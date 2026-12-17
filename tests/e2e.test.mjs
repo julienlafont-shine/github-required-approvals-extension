@@ -6,61 +6,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { SHA, SECTION, fakeGithub } from './fixtures.mjs';
 
 const EXT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SHA = 'a'.repeat(40);
-const SECTION = '#tm-required-approvals';
-
-const CODEOWNERS = {
-  main: ['*  @org/default', 'libs/a/  @org/team-a', 'libs/b/  @org/team-b @org/team-c', 'libs/d/  @org/team-a @org/team-d'].join('\n'),
-  release: '*  @org/release-owners',
-  [SHA]: ['*  @org/default', 'libs/a/  @org/team-a', 'libs/b/  @org/team-b @org/team-c', 'libs/c/  @org/team-c', 'libs/d/  @org/team-a @org/team-d'].join('\n'),
-};
-
-const PRS = {
-  1: { base: 'main', files: ['libs/a/x.ts', 'libs/b/y.ts', 'libs/c/z.ts', 'libs/d/w.ts', '.github/CODEOWNERS'] },
-  2: { base: 'release', files: ['libs/a/x.ts'] },
-  3: { base: 'main', files: ['libs/a/x.ts', 'libs/b/very/long/path/file.ts'], classic: true },
-};
-
-const padding = (size) => `<!-- ${'x'.repeat(size)} -->`;
-
-// New view sidebar: section > h4 > button > span "Reviewers".
-const newSidebar = `<section><h4><button><span>Reviewers</span></button></h4>
-  <ul><li><span>org/team-a: pending</span></li></ul></section><section><h4>Assignees</h4></section>`;
-// Classic sidebar: div.discussion-sidebar-item > form > h3 "Reviewers".
-const classicSidebar = `<div class="discussion-sidebar-item"><form><h3>Reviewers</h3>
-  <p>org/team-a: pending</p></form></div><div class="discussion-sidebar-item"><h3>Assignees</h3></div>`;
-
-function prPage(n) {
-  const pr = PRS[n];
-  const data = pr.classic ? '' : `<script type="application/json">{"payload":{"baseBranch":"${pr.base}","headSha":"${SHA}"}}</script>`;
-  return `<!doctype html><html><head><title>PR ${n}</title></head><body>
-    <main><h1>PR ${n}</h1>${padding(50_000)}<aside id="sidebar">${pr.classic ? classicSidebar : newSidebar}</aside></main>
-    ${data}</body></html>`;
-}
-
-function changesPage(n) {
-  const pr = PRS[n];
-  const summaries = JSON.stringify(pr.files.map((p) => ({ path: p, changeType: 'MODIFIED' })));
-  return `<!doctype html><html><body>${padding(100_000)}<script type="application/json">` +
-    `{"payload":{"baseBranch":"${pr.base}","headSha":"${SHA}","diffSummaries":${summaries},"x":"${'y'.repeat(2_000_000)}"}}` +
-    `</script></body></html>`;
-}
-
-function classicFilesPage(n) {
-  const pr = PRS[n];
-  return `<!doctype html><html><body>
-    <span title="o/r:${pr.base}" class="commit-ref css-truncate expandable "></span>
-    <span title="fork/r:feature" class="commit-ref css-truncate expandable head-ref"></span>
-    <a href="/o/r/pull/${n}/show_toc?base_sha=b&amp;sha1=b&amp;sha2=${SHA}">Jump to file</a>
-    ${pr.files.map((f) => `<div data-tagsearch-path="${f}"></div>`).join('')}</body></html>`;
-}
-
-function tocPage(n) {
-  const short = (f) => (f.length > 20 ? '...' + f.slice(-15) : f);
-  return PRS[n].files.map((f, i) => `<a href="#diff-${i}"><span class="description">${short(f)}</span></a>`).join('\n');
-}
 
 async function launch() {
   const context = await chromium.launchPersistentContext('', {
@@ -72,22 +20,8 @@ async function launch() {
   await context.route('https://github.com/**', (route) => {
     const url = new URL(route.request().url());
     requests.push(url.pathname + url.search);
-    const html = (body) => route.fulfill({ status: 200, contentType: 'text/html', body });
-    let m;
-    if ((m = url.pathname.match(/^\/o\/r\/pull\/(\d+)$/))) return html(prPage(m[1]));
-    if ((m = url.pathname.match(/^\/o\/r\/pull\/(\d+)\/changes$/))) {
-      // Classic view. On github.com, /changes redirects to /files, but Playwright does
-      // not route the request that follows a fulfilled redirect: a 404 takes the same
-      // fallback (a fetch of /files).
-      if (PRS[m[1]].classic) return route.fulfill({ status: 404, body: 'not found' });
-      return html(changesPage(m[1]));
-    }
-    if ((m = url.pathname.match(/^\/o\/r\/pull\/(\d+)\/files$/))) return html(classicFilesPage(m[1]));
-    if ((m = url.pathname.match(/^\/o\/r\/pull\/(\d+)\/show_toc$/))) return html(tocPage(m[1]));
-    if ((m = url.pathname.match(/^\/o\/r\/raw\/([^/]+)\/\.github\/CODEOWNERS$/)) && CODEOWNERS[m[1]]) {
-      return route.fulfill({ status: 200, contentType: 'text/plain', body: CODEOWNERS[m[1]] });
-    }
-    return route.fulfill({ status: 404, body: 'not found' });
+    const { status, headers, body } = fakeGithub(url);
+    return route.fulfill({ status, headers, body });
   });
   return { context, requests };
 }
@@ -118,6 +52,8 @@ test('new view, live status, navigation, cache and classic view', async () => {
     assert.match(text, /also in 1 other card/);
     assert.match(text, /This PR edits CODEOWNERS/);
     assert.match(text, /c default → team-c/);
+    // Icons are real SVG elements, drawn with a size.
+    assert.equal(await page.evaluate((sel) => [...document.querySelectorAll(sel + ' svg')].every((s) => s.namespaceURI === 'http://www.w3.org/2000/svg' && s.getBoundingClientRect().width === 12), SECTION), true);
     // Placed right after the Reviewers block.
     assert.equal(await page.evaluate(() => document.querySelector('#tm-required-approvals').previousElementSibling.textContent.includes('Reviewers')), true);
     assert.deepEqual(requests.slice(1).sort(), [

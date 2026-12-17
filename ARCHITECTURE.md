@@ -26,13 +26,15 @@ but nothing is specific to that repository except the `pt-eng-` prefix hidden by
 
 | File | Role |
 |---|---|
-| `manifest.json` | Manifest V3. One content script on `https://github.com/*`, `run_at: document_start`. Only permission: `storage`. |
+| `manifest.json` | Manifest V3, the same for Chrome and Firefox. One content script on `https://github.com/*`, `run_at: document_start`. Only permission: `storage`. `browser_specific_settings` is read by Firefox only (see "Firefox"). |
 | `content.js` | All the logic, in one IIFE. No build step, no dependency. |
 | `README.md` | User documentation (install, behavior, dev commands). |
 | `tests/logic.test.js` | Unit tests of the pure logic (plain Node). |
 | `tests/e2e.test.mjs` | End-to-end test: the real extension in Chromium, github.com simulated. |
-| `package.json` | Dev scripts (`test`, `test:e2e`, `zip`) and the dev dependency `playwright-core`. |
-| `github-required-approvals-extension.zip` | `manifest.json`, `content.js`, `README.md`, for distribution. Rebuild it after any change. |
+| `tests/e2e-firefox.test.mjs` | The same scenario in Firefox, driven with WebDriver BiDi (no library). |
+| `tests/fixtures.mjs` | The fake github.com shared by both end-to-end tests. |
+| `package.json` | Dev scripts (`test`, `test:e2e`, `test:e2e:firefox`, `zip`) and the dev dependency `playwright-core`. |
+| `github-required-approvals-extension.zip` | `manifest.json`, `content.js`, `README.md`, icons, for distribution. The same zip loads in Chrome and Firefox (and can be uploaded to addons.mozilla.org for signing). Rebuild it after any change. |
 
 The content script must stay on `https://github.com/*`, not only on pull request URLs:
 GitHub navigates without full page loads, so a script limited to `/pull/` URLs would not
@@ -40,6 +42,36 @@ run when the user opens a PR from a list.
 
 There is no background script: every request is a same-origin `fetch` from the content
 script, with the user's GitHub session. No token, no external host.
+
+## Firefox
+
+The code is the same for both browsers. It was checked in Firefox 162 (end-to-end test)
+without any change to the logic, because in Manifest V3 Firefox behaves like Chrome on the
+points that matter here:
+
+- `fetch` from the content script runs in the context of the page: relative URLs work, the
+  github.com session cookie is sent, and the `raw` redirect to `raw.githubusercontent.com`
+  passes CORS without cookie (the test checks both).
+- `chrome.storage.local` exists in Firefox and returns promises. Do not switch to callbacks.
+- The content script `matches` are host permissions. Firefox asks for them at install
+  (since 127); if the user refuses, the content script does not run at all.
+
+What Firefox needs on top of Chrome, all in `manifest.json` under `browser_specific_settings`:
+
+- `gecko.id` (`github-required-approvals@shinetools`): required to sign the add-on. Keep it
+  stable: Firefox uses it to find the installed add-on and its storage on updates.
+- `gecko.strict_min_version` 140 and `gecko_android.strict_min_version` 142: the first
+  versions that support `data_collection_permissions`.
+- `gecko.data_collection_permissions.required: ["none"]`: required by addons.mozilla.org for
+  new add-ons. The extension sends no data anywhere.
+
+Chrome ignores `browser_specific_settings` without any warning (checked with
+`chrome.developerPrivate.getExtensionsInfo`). `npx web-ext lint` on the zip content gives no
+error and no warning. Keep it that way: the SVG icons are built with `DOMParser`, because the
+Mozilla review flags any `innerHTML` assignment.
+
+Release Firefox only installs signed add-ons. Signing is free on addons.mozilla.org as an
+unlisted add-on ("On your own"); see `README.md` for the user steps.
 
 ## Code layout (`content.js`, top to bottom)
 
@@ -208,6 +240,7 @@ requested changes, else "Waiting".
 npm test            # tests/logic.test.js, plain Node
 npm install         # once: playwright-core
 npm run test:e2e    # tests/e2e.test.mjs
+npm run test:e2e:firefox  # tests/e2e-firefox.test.mjs
 ```
 
 ### Pure logic (`tests/logic.test.js`)
@@ -228,7 +261,7 @@ here. The expected result is 3 cards:
 The PR adds the new library to CODEOWNERS, so the note must say that this folder moves
 from the default team to another team (153 files).
 
-### End to end (`tests/e2e.test.mjs`)
+### End to end, Chromium (`tests/e2e.test.mjs`)
 
 The real extension in Chromium, with `context.route('https://github.com/**')` serving
 fixtures. It checks: placement after Reviewers, card text, OR, "also in", the CODEOWNERS
@@ -245,6 +278,22 @@ Notes:
 - Playwright does not route the request that follows a fulfilled redirect (it goes to the
   real github.com). So the `/changes` → `/files` redirect of the classic view is not
   simulated; the test uses a 404 on `/changes`, which takes the `/files` fallback.
+
+### End to end, Firefox (`tests/e2e-firefox.test.mjs`)
+
+The same scenario as the Chromium test, plus real redirects and a cookie check. It starts the
+installed Firefox (or `FIREFOX_PATH`) headless with `--remote-debugging-port=0` and a fresh
+profile, then speaks WebDriver BiDi over Node's built-in `WebSocket`:
+
+- `webExtension.install` with the repository folder: loaded as a temporary add-on, host
+  permissions granted.
+- `network.addIntercept` on `github.com` and `raw.githubusercontent.com`, then
+  `network.provideResponse` with `fakeGithub(url, { redirects: true })`. Requests of the
+  content script are intercepted like those of the page, and redirects are followed, so
+  `/changes` → `/files` and `raw` → `raw.githubusercontent.com` are real here.
+- `storage.setCookie` puts a `user_session` cookie on both hosts: the test checks that
+  github.com requests carry it and `raw.githubusercontent.com` requests do not.
+- JavaScript errors come from `log.entryAdded`.
 
 ### Diagnostics on the real page
 
@@ -276,12 +325,14 @@ it with `copy(...)`, and ask them to paste the result. Signed-out pages of a pub
   the second path segment.
 - The result is not refreshed while the user stays on the same PR (new pushes show after
   a navigation or a reload).
-- Users must load the extension unpacked; private Chrome Web Store publishing would give
-  automatic updates.
+- Users must load the extension unpacked in Chrome; private Chrome Web Store publishing would
+  give automatic updates. In Firefox, a temporary add-on is removed on restart, and a
+  permanent install needs a signed `.xpi` (unlisted signing on addons.mozilla.org).
+  Updates of a signed `.xpi` are manual unless `update_url` points to a hosted update manifest.
 
 ## Conventions
 
 - Code, comments and docs in English. Short, plain sentences.
 - No runtime dependency and no build step. `playwright-core` is a dev dependency for tests only.
-- After any change: run both tests, bump `version` in `manifest.json`, update `README.md`
+- After any change: run all tests (unit, Chromium, Firefox), bump `version` in `manifest.json`, update `README.md`
   if behavior changes, rebuild the zip (`npm run zip`).

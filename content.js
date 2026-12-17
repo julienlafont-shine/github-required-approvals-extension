@@ -1,4 +1,4 @@
-// GitHub PR - required approvals (Chrome extension content script).
+// GitHub PR - required approvals (content script of the Chrome and Firefox extension).
 // Adds a short "Required approvals" section under "Reviewers": who must approve,
 // and which folders triggered it. Uses the GitHub session of the page, no token.
 
@@ -497,18 +497,22 @@
     koFg: 'var(--fgColor-danger,#d1242f)',
   };
 
-  // Small static icons (no user data inside, so innerHTML is safe here).
+  // Small static icons (no user data inside). Parsed with DOMParser rather than set
+  // with innerHTML, which the Firefox add-on review flags.
   const ICONS = {
     info:
-      '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">' +
       '<circle cx="8" cy="8" r="6.5"/><line x1="8" y1="7.2" x2="8" y2="11.2"/><circle cx="8" cy="4.9" r="0.4" fill="currentColor"/></svg>',
     global:
-      '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' +
       '<circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><line x1="1.5" y1="8" x2="14.5" y2="8"/></svg>',
     folder:
-      '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M1.5 3h4.2l1.5 1.6h7.3v8.4h-13z"/></svg>',
   };
+
+  const icon = (name) =>
+    document.importNode(new DOMParser().parseFromString(ICONS[name], 'image/svg+xml').documentElement, true);
 
   function el(tag, style, text) {
     const node = document.createElement(tag);
@@ -533,8 +537,7 @@
       `display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:18px;padding:0 7px;border-radius:9px;` +
         `background:${isGlobal ? C.globalBg : C.folderBg};color:${isGlobal ? C.globalFg : C.folderFg};`
     );
-    badge.innerHTML = isGlobal ? ICONS.global : ICONS.folder;
-    badge.append(document.createTextNode(text));
+    badge.append(icon(isGlobal ? 'global' : 'folder'), document.createTextNode(text));
     badge.title = isGlobal
       ? 'No CODEOWNERS rule matches these files, so the default owner (*) applies.'
       : 'CODEOWNERS rules: ' + group.folderRules.join(', ');
@@ -646,8 +649,7 @@
     const names = (owners) => (owners.length ? owners.map(teamName).join(' or ') : 'no owner');
     const box = el('div', `margin-top:12px;padding:8px;border-radius:6px;background:${C.folderBg};color:${C.text};`);
     const head = el('div', `display:flex;align-items:center;gap:4px;font-weight:600;color:${C.folderFg};`);
-    head.innerHTML = ICONS.info;
-    head.append(document.createTextNode('This PR edits CODEOWNERS'));
+    head.append(icon('info'), document.createTextNode('This PR edits CODEOWNERS'));
     box.append(head);
     box.append(el('div', `margin:2px 0 4px;color:${C.muted};`, 'After the merge, these folders change owners:'));
 
