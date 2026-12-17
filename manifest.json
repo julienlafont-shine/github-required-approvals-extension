@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GitHub PR - required approvals",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Shows under Reviewers which CODEOWNERS approvals a pull request needs, with AND / OR and the folders that triggered them.",
   "content_scripts": [
     {
@@ -19,7 +19,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "github-required-approvals@shinetools",
+      "id": "{92583829-52c4-41a0-a2dd-6e4545c3a55c}",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [

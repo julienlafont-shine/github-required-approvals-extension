@@ -58,7 +58,7 @@ points that matter here:
 
 What Firefox needs on top of Chrome, all in `manifest.json` under `browser_specific_settings`:
 
-- `gecko.id` (`github-required-approvals@shinetools`): required to sign the add-on. Keep it
+- `gecko.id` (`{92583829-52c4-41a0-a2dd-6e4545c3a55c}`): required to sign the add-on. Keep it
   stable: Firefox uses it to find the installed add-on and its storage on updates.
 - `gecko.strict_min_version` 140 and `gecko_android.strict_min_version` 142: the first
   versions that support `data_collection_permissions`.
