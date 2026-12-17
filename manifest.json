@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "GitHub PR - required approvals",
-  "version": "1.5.1",
+  "name": "CODEOWNERS Approvals for GitHub",
+  "version": "1.5.2",
   "description": "Shows under Reviewers which CODEOWNERS approvals a pull request needs, with AND / OR and the folders that triggered them.",
   "content_scripts": [
     {

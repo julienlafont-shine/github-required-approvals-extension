@@ -1,4 +1,4 @@
-# GitHub PR - required approvals
+# CODEOWNERS Approvals for GitHub
 
 Chrome and Firefox extension that adds a "Required approvals" section under the "Reviewers" block of a pull request.
 It shows which CODEOWNERS approvals are needed (AND / OR), whether each one comes from the global rule (`*`)

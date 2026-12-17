@@ -1,4 +1,4 @@
-// GitHub PR - required approvals (content script of the Chrome and Firefox extension).
+// CODEOWNERS Approvals for GitHub (content script of the Chrome and Firefox extension).
 // Adds a short "Required approvals" section under "Reviewers": who must approve,
 // and which folders triggered it. Uses the GitHub session of the page, no token.
 

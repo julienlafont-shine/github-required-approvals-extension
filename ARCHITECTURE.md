@@ -19,8 +19,8 @@ The extension adds a "Required approvals" section right under the "Reviewers" bl
 - "also in N other cards" next to an owner present in several cards (one approval covers them all)
 - a note when the pull request edits CODEOWNERS: which folders change owners after the merge
 
-Target: `shinetools/shine` (monorepo, teams like `@shinetools/pt-eng-<team>`),
-but nothing is specific to that repository except the `pt-eng-` prefix hidden by `teamName`.
+Built for a large monorepo with teams named like `@<org>/pt-eng-<team>`, but nothing is
+specific to it except the `pt-eng-` prefix hidden by `teamName`.
 
 ## Files
 
@@ -227,8 +227,8 @@ search runs at most every 250 ms, with a timer for the last change.
 Read from the Reviewers block (the element right before the section). Observed in the new
 view, signed in:
 
-- pending team: hidden text `shinetools/<team>: pending`
-- team approved by a member: `ul[aria-label="Members of shinetools/<team>"]` containing
+- pending team: hidden text `<org>/<team>: pending`
+- team approved by a member: `ul[aria-label="Members of <org>/<team>"]` containing
   `<user> approved these changes`
 - user review: `<user> approved these changes`, `<user> left review comments`
 - code owner team: an `octicon-shield` icon and the text `... is a code owner`
@@ -251,7 +251,7 @@ Loads `content.js` in a `vm` context without `document` and tests the exposed fu
 CODEOWNERS patterns (including the GitHub examples), last rule wins, rules without owner,
 CRLF files, grouping, owner changes, JSON array end in a stream, classic page parsing.
 
-The extension was checked by hand on a real PR of the target repository (270 files).
+The extension was checked by hand on a real PR of a private monorepo (270 files).
 Its data is private, so it is not in the tests, and team and folder names are replaced
 here. The expected result is 3 cards:
 
