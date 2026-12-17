@@ -29,12 +29,14 @@ but nothing is specific to that repository except the `pt-eng-` prefix hidden by
 | `manifest.json` | Manifest V3, the same for Chrome and Firefox. One content script on `https://github.com/*`, `run_at: document_start`. Only permission: `storage`. `browser_specific_settings` is read by Firefox only (see "Firefox"). |
 | `content.js` | All the logic, in one IIFE. No build step, no dependency. |
 | `README.md` | User documentation (install, behavior, dev commands). |
+| `LICENSE` | MIT. Shipped in the zip. |
+| `PRIVACY.md` | Privacy policy, linked from the add-on listings. Update it if the extension ever reads or stores something new. |
 | `tests/logic.test.js` | Unit tests of the pure logic (plain Node). |
 | `tests/e2e.test.mjs` | End-to-end test: the real extension in Chromium, github.com simulated. |
 | `tests/e2e-firefox.test.mjs` | The same scenario in Firefox, driven with WebDriver BiDi (no library). |
 | `tests/fixtures.mjs` | The fake github.com shared by both end-to-end tests. |
 | `package.json` | Dev scripts (`test`, `test:e2e`, `test:e2e:firefox`, `zip`) and the dev dependency `playwright-core`. |
-| `github-required-approvals-extension.zip` | `manifest.json`, `content.js`, `README.md`, icons, for distribution. The same zip loads in Chrome and Firefox (and can be uploaded to addons.mozilla.org for signing). Rebuild it after any change. |
+| `github-required-approvals-extension.zip` | `manifest.json`, `content.js`, `README.md`, `LICENSE`, icons, for distribution. The same zip loads in Chrome and Firefox (and can be uploaded to addons.mozilla.org for signing). Rebuild it after any change. |
 
 The content script must stay on `https://github.com/*`, not only on pull request URLs:
 GitHub navigates without full page loads, so a script limited to `/pull/` URLs would not

@@ -55,6 +55,11 @@ When an owner is in several cards, the card says so: one approval from it counts
   CODEOWNERS, a note lists the folders whose owners change after the merge.
 - Works on the classic and the new pull request views.
 
+## License and privacy
+
+MIT, see [LICENSE](LICENSE). The extension collects nothing and sends nothing anywhere:
+see the [privacy policy](PRIVACY.md).
+
 ## Development
 
 No build step: edit `content.js`, then click the reload button of the extension in `chrome://extensions`
